@@ -1,7 +1,7 @@
 import axios, { AxiosError } from 'axios';
 import jwt from 'jsonwebtoken';
 
-const API_HOST = 'https://conso.boris.sh';
+const API_HOST = 'https://www.myelectricaldata.fr';
 
 export enum DataType {
   daily_consumption = 'consommation_quotidienne',
@@ -45,23 +45,11 @@ export class APIError extends Error {
 
 export class Session {
   private prms: string[] = [];
-  public userAgent = '@bokub/linky';
+  public userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:147.0) Gecko/20100101 Firefox/147.0';
 
   constructor(private token: string, private prm?: string) {
-    try {
-      const decoded: { sub: string[] } = jwt.decode(token) as any;
-      this.prms = decoded.sub;
-    } catch (err) {
-      throw new Error('Le token est invalide');
-    }
-
-    if (!Array.isArray(this.prms) || this.prms.length === 0) {
-      throw new Error('Le token est invalide');
-    }
-
-    if (this.prm && !this.prms.includes(this.prm)) {
-      throw new Error("Ce token ne permet pas d'accéder au PRM " + this.prm);
-    }
+    this.prm = prm ?? process.env.PRM;
+    this.token = token ?? process.env.TOKEN;
   }
 
   getDailyConsumption(start: string, end: string): Promise<APIResponse> {
@@ -106,12 +94,12 @@ export class Session {
     return axios
       .get<T>(url, {
         headers: {
-          Authorization: `Bearer ${this.token}`,
+          Authorization: this.token,
           Accept: 'application/json',
           'User-Agent': this.userAgent,
         },
       })
-      .then((res) => res.data)
+      .then((res) => (res.data as any).meter_reading)
       .catch((err) => {
         if (err.response) {
           throw new APIError(err, err.response.status, err.response.data);
