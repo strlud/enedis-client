@@ -1,7 +1,7 @@
 import axios, { AxiosError } from 'axios';
 import jwt from 'jsonwebtoken';
 
-const API_HOST = 'https://www.myelectricaldata.fr';
+const API_HOST = 'https://www.v2.myelectricaldata.fr';
 
 export enum DataType {
   daily_consumption = 'consommation_quotidienne',
