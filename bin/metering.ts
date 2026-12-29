@@ -16,15 +16,19 @@ export type MeteringFlags = {
   quiet?: boolean;
   format: Format;
   prm?: string;
-  token?: string;
-  pas?: string;
-  grandeurPhysique?: string;
+  clientId?: string;
+  clientSecret?: string;
 };
 
 export class MeteringHandler {
   session: Session;
+
   constructor(private flags: MeteringFlags) {
-    this.session = getSession({ token: this.flags.token, prm: this.flags.prm });
+    this.session = getSession({
+      clientId: this.flags.clientId,
+      clientSecret: this.flags.clientSecret,
+      prm: this.flags.prm,
+    });
     this.session.userAgent = `@bokub/linky CLI (v${pkg.version})`;
   }
 
@@ -56,20 +60,11 @@ export class MeteringHandler {
     );
   }
 
-  maxPower() {
-    return this.handlePromise(
-      this.session.getMaxPower(this.flags.start, this.flags.end, this.flags.pas, this.flags.grandeurPhysique),
-      'Récupération de la puissance maximale quotidienne'
-    );
-  }
-
   handlePromise(promise: Promise<APIResponse>, spinnerText: string) {
     const spinner = ora({ isSilent: this.flags.quiet }).start(spinnerText);
-
     return promise
       .then(async (response) => {
         spinner.succeed();
-
         const rendered = render(this.flags.format, !this.flags.output, response);
 
         if (this.flags.output) {
@@ -106,12 +101,20 @@ export class MeteringHandler {
 
 function render(format: Format, color: boolean, response: APIResponse): string {
   const points = response.grandeur.flatMap((grandeur) =>
-    grandeur.points.map((point) => ({ date: point.d, value: point.v, unit: grandeur.unite }))
+    grandeur.points.map((point) => ({
+      date: point.d,
+      value: point.v,
+      unit: grandeur.unite,
+    }))
   );
-  const invalidPoints = points.filter((point) => point.value === null || !Number.isFinite(Number(point.value)));
+
+  const invalidPoints = points.filter(
+    (point) => point.value === null || !Number.isFinite(Number(point.value))
+  );
   invalidPoints.forEach((point) => {
     console.warn(`Valeur non numérique reçue pour ${point.date} : ${JSON.stringify(point.value)}`);
   });
+
   const numericValues = points
     .filter((point) => point.value !== null && Number.isFinite(Number(point.value)))
     .map((point) => Number(point.value));
@@ -119,11 +122,10 @@ function render(format: Format, color: boolean, response: APIResponse): string {
   switch (format) {
     case 'json':
       return JSON.stringify(response, null, 2);
-
     case 'csv':
-      return `Date,Valeur (${points[0]?.unit ?? ''})
-${points.map((point) => `${point.date},${point.value}`).join('\n')}`;
-
+      return `Date,Valeur (${points[0]?.unit ?? ''}) ${points
+        .map((point) => `${point.date},${point.value}`)
+        .join('\n')}`;
     case 'pretty': {
       const maxValue = Math.max(0, ...numericValues);
       const dateWidth = points.length ? Math.max(...points.map((point) => point.date.length)) : 10;
@@ -133,7 +135,6 @@ ${points.map((point) => `${point.date},${point.value}`).join('\n')}`;
         chalk.level = 0;
       }
       const result =
-        // Headers
         [
           chalk.yellow.underline(`Date${' '.repeat(dateWidth - 'Date'.length + 1)}`),
           chalk.green.underline(`Valeur (${points[0]?.unit ?? ''})`),
@@ -141,10 +142,9 @@ ${points.map((point) => `${point.date},${point.value}`).join('\n')}`;
         ].join(' ') +
         '\n' +
         points
-          .map((point) =>
-            // Data
-            (
-              chalk.yellow(`${point.date.padEnd(dateWidth)}  `) +
+          .map(
+            (point) =>
+              chalk.yellow(`${point.date.padEnd(dateWidth)} `) +
               chalk.green(`${point.value ?? 'null'}`) +
               ' '.repeat(10 + point.unit.length - String(point.value ?? 'null').length) +
               chalk.cyan(
@@ -154,7 +154,6 @@ ${points.map((point) => `${point.date},${point.value}`).join('\n')}`;
                     : 0
                 )
               )
-            ).trimEnd()
           )
           .join('\n');
       chalk.level = chalkLevel;

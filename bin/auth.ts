@@ -2,36 +2,34 @@ import { Session } from '../lib/index.js';
 import * as store from './store.js';
 import ora from 'ora';
 
-export function auth(token: string | undefined) {
-  if (!token) {
-    ora().fail("L'authentification nécessite un token");
-    ora().info('Pour en obtenir un, rendez-vous sur https://conso.boris.sh');
+export function auth(clientId: string | undefined, clientSecret: string | undefined) {
+  if (!clientId || !clientSecret) {
+    ora().fail("L'authentification nécessite un client_id et un client_secret");
+    ora().info('Rendez-vous sur https://www.v2.myelectricaldata.fr (page "Mon compte")');
     throw new Error();
   }
 
-  try {
-    new Session(token);
-  } catch (e: any) {
-    if (e.message) {
-      ora().fail(e.message);
-    }
-    throw new Error();
-  }
+  store.saveClientId(clientId);
+  store.saveClientSecret(clientSecret);
+  store.clearToken();
 
-  store.saveToken(token);
+  new Session(clientId, clientSecret);
 
   ora().succeed('Token sauvegardé avec succès');
 }
+export function getSession({ clientId, clientSecret, prm }: {
+  clientId?: string;
+  clientSecret?: string;
+  prm?: string;
+}): Session {
+  clientId = clientId || store.getClientId();
+  clientSecret = clientSecret || store.getClientSecret();
 
-export function getSession({ token, prm }: { token?: string | undefined; prm?: string | undefined }): Session {
-  token = token || store.getToken();
-
-  if (!token) {
-    ora().fail("Vous n'avez aucun token enregistré");
-    ora().info("Lancez 'linky auth' pour vous connecter ou renseignez le paramètre --token");
-
+  if (!clientId || !clientSecret) {
+    ora().fail("Vous n'avez aucun identifiant enregistré");
+    ora().info("Lancez 'linky auth' ou renseignez --client-id et --client-secret");
     throw new Error();
   }
 
-  return new Session(token, prm);
+  return new Session(clientId, clientSecret, prm);
 }
